@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FolhaSphere · Planejador de Folha</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=Spline+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="script.js"></script>
+  </head>
+  <body>
+    <div class="gradient-backdrop" aria-hidden="true"></div>
+    <div class="grain"></div>
+    <main class="app-shell">
+      <header class="hero">
+        <div class="hero-toolbar">
+          <span class="brand-pill" aria-label="Nome do produto">FolhaSphere</span>
+          <p class="eyebrow">Simulador inteligente</p>
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
+            Modo escuro
+          </button>
+        </div>
+        <h1>Planeje salários, adiantamentos e férias em minutos</h1>
+        <p class="lede">
+          Informe salários e todos os períodos de férias do ano para visualizar, em um calendário
+          macOS, todos os pagamentos distribuídos pelos meses completos do ano.
+        </p>
+      </header>
+
+      <section class="workspace">
+        <section class="panel form-panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Dados do colaborador</p>
+              <h2>Entrada rápida</h2>
+            </div>
+            <span class="status-dot">ao vivo</span>
+          </div>
+
+          <form id="payroll-form">
+            <label class="field">
+              <span>Salário bruto mensal</span>
+              <div class="input-wrapper">
+                <span class="prefix">R$</span>
+                <input
+                  type="number"
+                  name="grossSalary"
+                  id="gross-salary"
+                  inputmode="decimal"
+                  min="0"
+                  placeholder="8.500,00"
+                  required
+                />
+              </div>
+            </label>
+
+            <label class="field">
+              <span>Adiantamento líquido</span>
+              <div class="input-wrapper">
+                <span class="prefix">R$</span>
+                <input
+                  type="number"
+                  name="advanceNet"
+                  id="advance-net"
+                  inputmode="decimal"
+                  min="0"
+                  placeholder="3.000,00"
+                  required
+                />
+              </div>
+            </label>
+
+            <label class="field">
+              <span>Pagamento líquido (fechamento)</span>
+              <div class="input-wrapper">
+                <span class="prefix">R$</span>
+                <input
+                  type="number"
+                  name="monthlyNet"
+                  id="monthly-net"
+                  inputmode="decimal"
+                  min="0"
+                  placeholder="4.800,00"
+                  required
+                />
+              </div>
+            </label>
+
+            <label class="field">
+              <span>Média mensal de variáveis (opcional)</span>
+              <div class="input-wrapper">
+                <span class="prefix">R$</span>
+                <input
+                  type="number"
+                  name="variableAverage"
+                  id="variable-average"
+                  inputmode="decimal"
+                  min="0"
+                  step="0.01"
+                  placeholder="0,00"
+                />
+              </div>
+            </label>
+
+            <label class="field">
+              <span>Número de dependentes (IR)</span>
+              <div class="input-wrapper no-prefix">
+                <input
+                  type="number"
+                  name="dependents"
+                  id="dependents"
+                  min="0"
+                  step="1"
+                  value="0"
+                />
+              </div>
+            </label>
+
+            <details class="advanced-options">
+              <summary>Opções avançadas de pagamento</summary>
+              <div class="advanced-grid">
+                <label class="field">
+                  <span>Dia do pagamento</span>
+                  <div class="input-wrapper no-prefix">
+                    <input
+                      type="number"
+                      name="paymentDay"
+                      id="payment-day"
+                      min="1"
+                      max="31"
+                      value="5"
+                    />
+                  </div>
+                </label>
+                <label class="field">
+                  <span>Dia do adiantamento</span>
+                  <div class="input-wrapper no-prefix">
+                    <input
+                      type="number"
+                      name="advanceDay"
+                      id="advance-day"
+                      min="1"
+                      max="31"
+                      value="20"
+                    />
+                  </div>
+                </label>
+              </div>
+              <label class="switch">
+                <input type="checkbox" name="useFifthBusinessDay" id="use-fifth-business" />
+                <span>Usar automaticamente o 5º dia útil para o pagamento</span>
+              </label>
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  name="adjustPaymentBusiness"
+                  id="adjust-payment-business"
+                  checked
+                />
+                <span>Ajustar pagamento para o dia útil anterior</span>
+              </label>
+            </details>
+
+            <section class="vacation-manager">
+              <div class="vacation-manager-head">
+                <div>
+                  <p class="eyebrow">Períodos de férias</p>
+                  <h3>Mapeie o ano</h3>
+                  <p class="hint">Cadastre todos os intervalos. Use o calendário ou os campos abaixo.</p>
+                </div>
+                <button type="button" class="ghost-btn" id="toggle-selection">Selecionar no calendário</button>
+              </div>
+
+              <div class="manual-row">
+                <button type="button" class="date-trigger" data-date-trigger="start">
+                  <span>Início</span>
+                  <strong id="manual-start-label">Selecionar data</strong>
+                </button>
+                <button type="button" class="date-trigger" data-date-trigger="end">
+                  <span>Fim</span>
+                  <strong id="manual-end-label">Selecionar data</strong>
+                </button>
+                <button type="button" class="secondary-btn" id="add-vacation-manual">Adicionar período</button>
+                <input type="hidden" id="manual-vacation-start" />
+                <input type="hidden" id="manual-vacation-end" />
+              </div>
+
+              <div class="vacation-list-panel">
+                <ul class="vacation-list" id="vacation-list"></ul>
+                <p class="hint" id="vacation-empty-hint">Nenhum período cadastrado ainda.</p>
+              </div>
+            </section>
+
+          </form>
+        </section>
+
+        <section class="panel results-panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Agenda inteligente</p>
+              <h2 id="cycle-label">Pronto para calcular</h2>
+            </div>
+            <div class="tag" id="range-pill">Janela dinâmica</div>
+          </div>
+
+          <article class="vacation-card" id="vacation-summary">
+            <div class="vacation-card-head">
+              <h3>Férias cadastradas</h3>
+              <p class="hint" id="selection-status">Use os campos ou o calendário para adicionar férias.</p>
+            </div>
+            <div id="vacation-summary-list"></div>
+          </article>
+
+          <div class="calendar-stack" id="calendar-stack">
+            <div class="calendar-placeholder">
+              <p>O calendário aparecerá aqui com eventos de adiantamento, pagamento e férias.</p>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div class="date-picker-layer" id="date-picker-layer" aria-hidden="true">
+      <div class="date-picker-panel" id="date-picker-panel" role="dialog" aria-modal="true">
+        <header class="date-picker-head">
+          <div>
+            <p class="eyebrow">Selecione uma data</p>
+            <h3 id="date-picker-title">Escolha o dia</h3>
+          </div>
+          <div class="date-picker-actions">
+            <button type="button" class="nav-btn" id="date-picker-prev" aria-label="Ano anterior">‹</button>
+            <span class="picker-year" id="date-picker-year"></span>
+            <button type="button" class="nav-btn" id="date-picker-next" aria-label="Próximo ano">›</button>
+            <button type="button" class="ghost-btn close-picker" id="date-picker-close">Fechar</button>
+          </div>
+        </header>
+        <div class="date-picker-grid" id="date-picker-grid"></div>
+      </div>
+    </div>
+  </body>
+</html>
