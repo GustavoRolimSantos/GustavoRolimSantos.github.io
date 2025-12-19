@@ -1,4 +1,4 @@
-const DAY_NAMES = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const DAY_NAMES = ["d", "s", "t", "q", "q", "s", "s"];
 const DEPENDENT_DEDUCTION = 189.59;
 const DEFAULT_PAYMENT_DAY = 5;
 const DEFAULT_ADVANCE_DAY = 20;
@@ -17,6 +17,11 @@ const IR_TABLE = [
 ];
 const STORAGE_KEY = "payroll-planner-state-v1";
 const THEME_STORAGE_KEY = "payroll-theme-mode";
+const PRIVACY_STORAGE_KEY = "payroll-privacy-visibility";
+const VALUE_MASK = "****";
+const TOTALS_LOCK_MESSAGE = "Os totais ficam indisponíveis enquanto a visualização de valores estiver desativada.";
+
+const totalsHintElement = document.getElementById("totals-hint");
 
 const calendarState = {
   form: document.getElementById("payroll-form"),
@@ -25,6 +30,15 @@ const calendarState = {
   rangePill: document.getElementById("range-pill"),
   selectionStatus: document.getElementById("selection-status"),
   vacationSummaryList: document.getElementById("vacation-summary-list"),
+  totalsPanel: document.getElementById("totals-summary"),
+  totalsSummaryTrigger: document.getElementById("totals-summary-head"),
+  totalsControls: document.getElementById("totals-controls"),
+  totalsYearSelect: document.getElementById("totals-year-select"),
+  totalsBody: document.getElementById("totals-body"),
+  totalsHint: totalsHintElement,
+  totalsHintDefault: totalsHintElement?.dataset.defaultHint || "",
+  selectedTotalsYear: null,
+  lastTotalsSnapshot: null,
   vacationList: document.getElementById("vacation-list"),
   vacationEmptyHint: document.getElementById("vacation-empty-hint"),
   manualStart: document.getElementById("manual-vacation-start"),
@@ -32,7 +46,6 @@ const calendarState = {
   manualStartLabel: document.getElementById("manual-start-label"),
   manualEndLabel: document.getElementById("manual-end-label"),
   manualAddBtn: document.getElementById("add-vacation-manual"),
-  selectionButton: document.getElementById("toggle-selection"),
   datePickerLayer: document.getElementById("date-picker-layer"),
   datePickerGrid: document.getElementById("date-picker-grid"),
   datePickerTitle: document.getElementById("date-picker-title"),
@@ -42,21 +55,25 @@ const calendarState = {
   datePickerClose: document.getElementById("date-picker-close"),
   datePickerTriggers: Array.from(document.querySelectorAll("[data-date-trigger]")),
   themeToggle: document.getElementById("theme-toggle"),
+  privacyToggle: document.getElementById("privacy-toggle"),
   formatter: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }),
   vacationRanges: [],
-  selectionMode: false,
-  pendingSelectionStart: null,
-  selectionPreviewRange: null,
+  rangeDraftStart: null,
+  rangeDraftEnd: null,
   cellRefs: new Map(),
   popover: null,
   popoverTimeout: null,
   datePickerYear: new Date().getFullYear(),
   activeDateField: null,
-  currentTheme: "light"
+  currentTheme: "light",
+  showValues: true
 };
 
 document.addEventListener("DOMContentLoaded", () => {
   initThemeControls();
+  initPrivacyControls();
+  initTotalsCardControls();
+  initVacationInfoButtons();
   if (!calendarState.form) {
     return;
   }
@@ -72,7 +89,6 @@ function bindEvents() {
   calendarState.form.addEventListener("submit", (event) => handleCalculate(event));
   calendarState.form.addEventListener("input", debounce(() => handleCalculate(undefined), 300));
   calendarState.manualAddBtn?.addEventListener("click", handleManualVacationAdd);
-  calendarState.selectionButton?.addEventListener("click", toggleSelectionMode);
 
   document.addEventListener("click", (event) => {
     if (!calendarState.popover) {
@@ -134,6 +150,56 @@ function getStoredTheme() {
   }
 }
 
+function initPrivacyControls() {
+  const initialVisibility = getStoredPrivacyPreference();
+  setShowValues(initialVisibility, { persist: false });
+  calendarState.privacyToggle?.addEventListener("click", () => {
+    setShowValues(!calendarState.showValues);
+    handleCalculate(undefined, { skipPersist: true });
+  });
+}
+
+function setShowValues(show, options = {}) {
+  calendarState.showValues = show;
+  document.body?.classList.toggle("hide-values", !show);
+  if (calendarState.privacyToggle) {
+    calendarState.privacyToggle.textContent = show ? "Ocultar valores" : "Mostrar valores";
+    calendarState.privacyToggle.setAttribute("aria-pressed", String(!show));
+    calendarState.privacyToggle.classList.toggle("is-hidden", !show);
+  }
+  syncTotalsLockState();
+  if (options.persist !== false && window.localStorage) {
+    try {
+      localStorage.setItem(PRIVACY_STORAGE_KEY, show ? "visible" : "hidden");
+    } catch (error) {
+      console.warn("Não foi possível salvar a preferência de privacidade", error);
+    }
+  }
+}
+
+function getStoredPrivacyPreference() {
+  if (!window.localStorage) {
+    return true;
+  }
+  try {
+    const saved = localStorage.getItem(PRIVACY_STORAGE_KEY);
+    if (saved === "hidden") {
+      return false;
+    }
+    if (saved === "visible") {
+      return true;
+    }
+  } catch (error) {
+    console.warn("Falha ao carregar preferência de privacidade", error);
+  }
+  return true;
+}
+
+function formatCurrency(value) {
+  const safe = Number.isFinite(value) ? value : 0;
+  return calendarState.showValues ? calendarState.formatter.format(safe) : VALUE_MASK;
+}
+
 function handleCalculate(event, options = {}) {
   if (event) {
     event.preventDefault();
@@ -147,27 +213,26 @@ function handleCalculate(event, options = {}) {
   const vacationPackages = buildVacationPackages(formData);
   renderVacationSummary(vacationPackages);
 
-  if (!formData.vacationRanges.length) {
-    setSelectionStatus("Cadastre pelo menos um período de férias para gerar a grade completa.");
-  }
-
   const scheduleBase = normalizeScheduleData(formData);
   const schedule = buildSchedule(scheduleBase, vacationPackages);
+  const totalsSnapshot = calculateTotalsSnapshot({
+    formData,
+    normalizedData: scheduleBase,
+    schedule,
+    vacationPackages
+  });
   const disabled = !formData.ready;
   renderCalendar(schedule, vacationPackages, { disabled });
+  renderTotalsSummary(totalsSnapshot);
   const rangeLabel = updateRangePill(schedule);
   updateCycleLabel(schedule.length ? `Calendário ${rangeLabel}` : "Pronto para calcular");
 
-  if (formData.ready) {
-    if (calendarState.selectionMode) {
-      setSelectionStatus("Seleção ativa: clique na data inicial e depois na final para criar férias.");
-    } else if (vacationPackages.length) {
-      setSelectionStatus("Clique nos eventos para ver detalhes ou use o botão para adicionar novas férias.");
-    } else {
-      setSelectionStatus("Informe todos os períodos de férias usando o calendário ou os campos manuais.");
-    }
-  } else {
+  if (!formData.ready) {
     setSelectionStatus("Preencha salário e valores líquidos para calcular os montantes. Você ainda pode cadastrar férias.");
+  } else if (!formData.vacationRanges.length) {
+    setSelectionStatus("Cadastre pelo menos um período de férias para gerar a grade completa.");
+  } else {
+    setSelectionStatus("");
   }
 }
 
@@ -346,12 +411,16 @@ function buildSchedule(data, vacationPackages) {
       return total;
     }, 0);
 
+    const baseFlow = advanceAmount + adjustedSalary;
+
     schedule.push({
       monthDate,
       daysInMonth,
       eventsByDay,
       vacationDaySet,
-      monthTotal: advanceAmount + adjustedSalary + vacationPayout
+      baseFlow,
+      vacationPayout,
+      monthTotal: baseFlow + vacationPayout
     });
   });
 
@@ -395,7 +464,6 @@ function generateTimelineMonths(vacations) {
 function renderCalendar(schedule, vacationPackages, options = {}) {
   calendarState.calendarStack.innerHTML = "";
   calendarState.cellRefs.clear();
-  calendarState.calendarStack.classList.toggle("selection-mode", calendarState.selectionMode);
   const disabled = Boolean(options.disabled);
 
   if (!schedule.length) {
@@ -413,7 +481,7 @@ function renderCalendar(schedule, vacationPackages, options = {}) {
     title.textContent = monthData.monthDate.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
     const total = document.createElement("span");
     total.className = "month-total";
-    total.textContent = `Total mês: ${!disabled ? calendarState.formatter.format(monthData.monthTotal) : "--"}`;
+    total.textContent = `Total mês: ${!disabled ? formatCurrency(monthData.monthTotal) : "--"}`;
     header.append(title, total);
     card.appendChild(header);
 
@@ -464,10 +532,6 @@ function renderCalendar(schedule, vacationPackages, options = {}) {
 
       cell.tabIndex = 0;
       cell.addEventListener("click", (evt) => {
-        if (calendarState.selectionMode) {
-          handleCalendarCellClick(dateObj);
-          return;
-        }
         if (!events.length) {
           return;
         }
@@ -476,15 +540,14 @@ function renderCalendar(schedule, vacationPackages, options = {}) {
       });
 
       cell.addEventListener("mouseenter", () => {
-        handleCalendarCellHover(dateObj);
-        if (calendarState.selectionMode || !events.length) {
+        if (!events.length) {
           return;
         }
         showEventsPopover(cell, events);
       });
 
       cell.addEventListener("focus", () => {
-        if (calendarState.selectionMode || !events.length) {
+        if (!events.length) {
           return;
         }
         showEventsPopover(cell, events);
@@ -500,11 +563,17 @@ function renderCalendar(schedule, vacationPackages, options = {}) {
     calendarState.calendarStack.appendChild(card);
   });
 
-  updateSelectionStyles();
   updateCalendarColumns();
 }
 
 const EVENT_PRIORITY = ["vacation-payment", "salary", "advance", "vacation-start", "vacation-end"];
+const EVENT_BORDER_VARIABLES = {
+  advance: "--event-advance-border",
+  salary: "--event-salary-border",
+  "vacation-payment": "--event-vacation-payment-border",
+  "vacation-start": "--event-vacation-start-border",
+  "vacation-end": "--event-vacation-end-border"
+};
 
 function renderVacationSummary(vacationPackages) {
   if (!calendarState.vacationSummaryList) {
@@ -519,9 +588,9 @@ function renderVacationSummary(vacationPackages) {
   vacationPackages.forEach((pkg) => {
     const item = document.createElement("li");
     item.className = "vacation-summary-item";
-    const amount = pkg.details.ready
-      ? calendarState.formatter.format(pkg.details.net)
-      : "--";
+    item.tabIndex = 0;
+    item.setAttribute("role", "button");
+    const amount = pkg.details.ready ? formatCurrency(pkg.details.net) : "--";
     item.innerHTML = `
       <div>
         <strong>${pkg.label}</strong>
@@ -532,10 +601,298 @@ function renderVacationSummary(vacationPackages) {
         <p class="chip-meta">${pkg.details.days} dias</p>
       </div>
     `;
+    const popoverEvent = createVacationSummaryPopoverEvent(pkg);
+    if (popoverEvent) {
+      const payload = [popoverEvent];
+      const showPopover = (lock) => showEventsPopover(item, payload, lock);
+      const hidePopover = () => hideEventPopover(true);
+      item.addEventListener("mouseenter", () => showPopover());
+      item.addEventListener("focus", () => showPopover());
+      item.addEventListener("mouseleave", hidePopover);
+      item.addEventListener("blur", hidePopover);
+      item.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        showPopover(true);
+      });
+      item.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          showPopover(true);
+        }
+      });
+    }
     list.appendChild(item);
   });
   calendarState.vacationSummaryList.innerHTML = "";
   calendarState.vacationSummaryList.appendChild(list);
+}
+
+function createVacationSummaryPopoverEvent(pkg) {
+  if (!pkg) {
+    return null;
+  }
+  const paymentDate = adjustToPreviousBusinessDay(subtractDays(startOfDay(pkg.start), 2));
+  return {
+    type: "vacation-payment",
+    label: `${pkg.label} · pagamento`,
+    value: pkg.details?.ready ? pkg.details.net : null,
+    meta: {
+      package: pkg,
+      paymentDate,
+      date: paymentDate
+    }
+  };
+}
+
+function calculateTotalsSnapshot({ formData, normalizedData, schedule, vacationPackages }) {
+  const ready = Boolean(formData?.ready && Array.isArray(schedule) && schedule.length);
+  const salaryComponent = Number.isFinite(normalizedData?.monthlyNet)
+    ? normalizedData.monthlyNet
+    : 0;
+  const advanceComponent = Number.isFinite(normalizedData?.advanceNet)
+    ? normalizedData.advanceNet
+    : 0;
+  const combinedSalaryPerMonth = salaryComponent + advanceComponent;
+  const totalsByYear = new Map();
+
+  const ensureYearEntry = (year) => {
+    if (!totalsByYear.has(year)) {
+      totalsByYear.set(year, {
+        year,
+        months: 0,
+        salaryPerMonth: 0,
+        salaryTotal: 0,
+        vacationNetTotal: 0,
+        oneThirdTotal: 0,
+        vacationCount: 0,
+        avgVacationTicket: 0,
+        combinedMonthlyAverage: 0,
+        totalFlow: 0
+      });
+    }
+    return totalsByYear.get(year);
+  };
+
+  if (!ready) {
+    return {
+      ready: false,
+      yearOrder: [],
+      perYear: totalsByYear
+    };
+  }
+
+  schedule.forEach((monthData) => {
+    const year = monthData.monthDate.getFullYear();
+    const entry = ensureYearEntry(year);
+    entry.months += 1;
+    const monthSalaryFlow = Number.isFinite(monthData.baseFlow)
+      ? monthData.baseFlow
+      : combinedSalaryPerMonth;
+    entry.salaryTotal += monthSalaryFlow;
+  });
+
+  vacationPackages.forEach((pkg) => {
+    if (!pkg.details.ready) {
+      return;
+    }
+    const paymentDate = adjustToPreviousBusinessDay(subtractDays(startOfDay(pkg.start), 2));
+    const year = paymentDate.getFullYear();
+    const entry = ensureYearEntry(year);
+    entry.vacationCount += 1;
+    entry.vacationNetTotal += pkg.details.net;
+    entry.oneThirdTotal += pkg.details.oneThird;
+  });
+
+  totalsByYear.forEach((entry) => {
+    entry.salaryPerMonth = entry.months
+      ? entry.salaryTotal / entry.months
+      : combinedSalaryPerMonth;
+    entry.avgVacationTicket = entry.vacationCount
+      ? entry.vacationNetTotal / entry.vacationCount
+      : 0;
+    entry.combinedMonthlyAverage = entry.months
+      ? (entry.salaryTotal + entry.vacationNetTotal) / entry.months
+      : 0;
+    entry.totalFlow = entry.salaryTotal + entry.vacationNetTotal;
+  });
+
+  const yearOrder = Array.from(totalsByYear.keys()).sort((a, b) => a - b);
+
+  return {
+    ready: true,
+    perYear: totalsByYear,
+    yearOrder
+  };
+}
+
+function renderTotalsSummary(snapshot) {
+  if (!calendarState.totalsBody || !calendarState.totalsPanel) {
+    return;
+  }
+  calendarState.lastTotalsSnapshot = snapshot;
+  const select = calendarState.totalsYearSelect;
+  const hasData = Boolean(snapshot.ready && snapshot.yearOrder?.length);
+
+  if (!hasData) {
+    calendarState.selectedTotalsYear = null;
+    calendarState.totalsBody.innerHTML =
+      '<p class="totals-note">Informe salário líquido, adiantamento e cadastre as férias para comparar os totais anuais.</p>';
+    if (select) {
+      select.innerHTML = '<option value="">Selecione</option>';
+      select.disabled = true;
+    }
+    syncTotalsLockState();
+    return;
+  }
+
+  if (select) {
+    const currentValue = calendarState.selectedTotalsYear;
+    select.innerHTML = snapshot.yearOrder
+      .map((year) => `<option value="${year}">${year}</option>`)
+      .join("");
+    if (!currentValue || !snapshot.perYear?.has(currentValue)) {
+      calendarState.selectedTotalsYear = snapshot.yearOrder[0];
+    }
+    select.value = String(calendarState.selectedTotalsYear);
+    select.disabled = !calendarState.showValues;
+  }
+
+  const year = calendarState.selectedTotalsYear;
+  const yearStats = snapshot.perYear?.get(year);
+  if (!yearStats) {
+    calendarState.totalsBody.innerHTML =
+      '<p class="totals-note">Nenhum dado disponível para o ano selecionado.</p>';
+    syncTotalsLockState();
+    return;
+  }
+
+  const monthsLabel = yearStats.months === 1 ? "mês" : "meses";
+  const vacationLabel = yearStats.vacationCount === 1 ? "período" : "períodos";
+  const entries = [
+    {
+      label: "Salários líquidos do ano",
+      value: yearStats.salaryTotal,
+      meta: `${yearStats.months} ${monthsLabel} × ${formatCurrency(yearStats.salaryPerMonth)} (inclui adiantamentos)`
+    },
+    {
+      label: "Pagamentos de férias (líquido)",
+      value: yearStats.vacationNetTotal,
+      meta: yearStats.vacationCount
+        ? `${yearStats.vacationCount} ${vacationLabel} com pagamento no ano`
+        : "Ainda sem férias nesse ano"
+    },
+    {
+      label: "1/3 constitucional acumulado",
+      value: yearStats.oneThirdTotal,
+      meta: "Já incluso nos pagamentos de férias"
+    },
+    {
+      label: "Média mensal combinada",
+      value: yearStats.combinedMonthlyAverage,
+      meta: `Distribuição mensal de salário + férias em ${yearStats.months} ${monthsLabel}`
+    },
+    {
+      label: "Ticket médio de férias",
+      value: yearStats.avgVacationTicket,
+      meta: yearStats.vacationCount ? "Por período pago" : "Cadastre e calcule as férias"
+    },
+    {
+      label: "Fluxo total do ano",
+      value: yearStats.totalFlow,
+      meta: "Salários (incluindo adiantamentos) + férias"
+    }
+  ];
+  const list = entries
+    .map(
+      (entry) => `
+        <li class="total-stat">
+          <p class="total-label">${entry.label}</p>
+          <strong class="total-value">${formatCurrency(entry.value)}</strong>
+          <span class="total-meta">${entry.meta}</span>
+        </li>
+      `
+    )
+    .join("");
+  calendarState.totalsBody.innerHTML = `<ul class="totals-grid">${list}</ul>`;
+  syncTotalsLockState();
+}
+
+function syncTotalsLockState() {
+  const panel = calendarState.totalsPanel;
+  const hint = calendarState.totalsHint;
+  if (!panel || !hint) {
+    return;
+  }
+  const locked = !calendarState.showValues;
+  panel.classList.toggle("is-locked", locked);
+  panel.setAttribute("aria-disabled", locked ? "true" : "false");
+  if (locked && panel.open) {
+    panel.open = false;
+  }
+  if (locked) {
+    hint.textContent = TOTALS_LOCK_MESSAGE;
+  } else {
+    hint.textContent = calendarState.totalsHintDefault || hint.dataset.defaultHint || "";
+  }
+  if (calendarState.totalsYearSelect) {
+    const hasData = Boolean(
+      calendarState.lastTotalsSnapshot?.ready && calendarState.lastTotalsSnapshot.yearOrder?.length
+    );
+    calendarState.totalsYearSelect.disabled = locked || !hasData;
+  }
+}
+
+function initTotalsCardControls() {
+  if (!calendarState.totalsPanel) {
+    return;
+  }
+  calendarState.totalsPanel.addEventListener("toggle", () => {
+    if (!calendarState.showValues && calendarState.totalsPanel.open) {
+      calendarState.totalsPanel.open = false;
+    }
+  });
+  const summary = calendarState.totalsSummaryTrigger;
+  if (summary) {
+    summary.addEventListener("click", (event) => {
+      if (!calendarState.showValues) {
+        event.preventDefault();
+      }
+    });
+    summary.addEventListener("keydown", (event) => {
+      if (!calendarState.showValues && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+      }
+    });
+  }
+  calendarState.totalsYearSelect?.addEventListener("change", (event) => {
+    const value = Number(event.target.value);
+    if (Number.isNaN(value)) {
+      calendarState.selectedTotalsYear = null;
+      return;
+    }
+    calendarState.selectedTotalsYear = value;
+    if (calendarState.lastTotalsSnapshot) {
+      renderTotalsSummary(calendarState.lastTotalsSnapshot);
+    }
+  });
+  syncTotalsLockState();
+}
+
+function initVacationInfoButtons() {
+  const buttons = document.querySelectorAll(".vacation-info-button");
+  buttons.forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    });
+  });
 }
 
 function renderVacationList() {
@@ -592,12 +949,14 @@ function openDatePicker(targetField) {
     return;
   }
   calendarState.activeDateField = targetField;
-  const currentDate = getFieldDate(targetField) || new Date();
+  const existingStart = getFieldDate("start");
+  const existingEnd = getFieldDate("end");
+  calendarState.rangeDraftStart = existingStart ? startOfDay(existingStart) : null;
+  calendarState.rangeDraftEnd = existingEnd ? startOfDay(existingEnd) : null;
+  const currentDate = getFieldDate(targetField) || calendarState.rangeDraftStart || new Date();
   calendarState.datePickerYear = currentDate.getFullYear();
   if (calendarState.datePickerTitle) {
-    calendarState.datePickerTitle.textContent = targetField === "end"
-      ? "Fim das férias"
-      : "Início das férias";
+    calendarState.datePickerTitle.textContent = "Selecione início e fim";
   }
   renderDatePicker();
   calendarState.datePickerLayer.classList.add("visible");
@@ -611,6 +970,8 @@ function closeDatePicker() {
   calendarState.datePickerLayer.classList.remove("visible");
   calendarState.datePickerLayer.setAttribute("aria-hidden", "true");
   calendarState.activeDateField = null;
+  calendarState.rangeDraftStart = null;
+  calendarState.rangeDraftEnd = null;
 }
 
 function shiftDatePickerYear(delta) {
@@ -625,7 +986,8 @@ function renderDatePicker() {
   if (calendarState.datePickerYearLabel) {
     calendarState.datePickerYearLabel.textContent = calendarState.datePickerYear;
   }
-  const selectedDate = getFieldDate(calendarState.activeDateField);
+  const draftStart = calendarState.rangeDraftStart ? startOfDay(calendarState.rangeDraftStart) : null;
+  const draftEnd = calendarState.rangeDraftEnd ? startOfDay(calendarState.rangeDraftEnd) : null;
   const months = generateYearMonths(calendarState.datePickerYear);
   calendarState.datePickerGrid.innerHTML = "";
   months.forEach((monthDate) => {
@@ -668,8 +1030,21 @@ function renderDatePicker() {
       label.className = "day-number";
       label.textContent = day;
       cell.appendChild(label);
-      if (selectedDate && isSameDay(dateObj, selectedDate)) {
-        cell.dataset.selected = "true";
+      const isStart = draftStart && isSameDay(dateObj, draftStart);
+      const isEnd = draftEnd && isSameDay(dateObj, draftEnd);
+      const isBetween =
+        draftStart &&
+        draftEnd &&
+        dateObj.getTime() > draftStart.getTime() &&
+        dateObj.getTime() < draftEnd.getTime();
+      if (isStart) {
+        cell.classList.add("range-start");
+      }
+      if (isEnd) {
+        cell.classList.add("range-end");
+      }
+      if (isBetween) {
+        cell.classList.add("range-between");
       }
       cell.addEventListener("click", () => handleDatePickerSelection(dateObj));
       grid.appendChild(cell);
@@ -680,14 +1055,33 @@ function renderDatePicker() {
 }
 
 function handleDatePickerSelection(date) {
-  if (!calendarState.activeDateField) {
+  const normalized = startOfDay(date);
+  const hasStart = Boolean(calendarState.rangeDraftStart);
+  const hasEnd = Boolean(calendarState.rangeDraftEnd);
+  if (!hasStart || hasEnd) {
+    calendarState.rangeDraftStart = normalized;
+    calendarState.rangeDraftEnd = null;
+    renderDatePicker();
     return;
   }
-  const value = formatDateInput(date);
-  if (calendarState.activeDateField === "end" && calendarState.manualEnd) {
-    calendarState.manualEnd.value = value;
-  } else if (calendarState.manualStart) {
-    calendarState.manualStart.value = value;
+  if (normalized.getTime() < calendarState.rangeDraftStart.getTime()) {
+    calendarState.rangeDraftEnd = calendarState.rangeDraftStart;
+    calendarState.rangeDraftStart = normalized;
+  } else {
+    calendarState.rangeDraftEnd = normalized;
+  }
+  applyDatePickerRange();
+}
+
+function applyDatePickerRange() {
+  if (!calendarState.rangeDraftStart || !calendarState.rangeDraftEnd) {
+    return;
+  }
+  if (calendarState.manualStart) {
+    calendarState.manualStart.value = formatDateInput(calendarState.rangeDraftStart);
+  }
+  if (calendarState.manualEnd) {
+    calendarState.manualEnd.value = formatDateInput(calendarState.rangeDraftEnd);
   }
   updateManualDateLabels();
   closeDatePicker();
@@ -739,63 +1133,6 @@ function handleManualVacationAdd() {
   updateManualDateLabels();
 }
 
-function toggleSelectionMode() {
-  setSelectionModeState(!calendarState.selectionMode);
-}
-
-function setSelectionModeState(active, options = {}) {
-  if (calendarState.selectionMode === active && options.force !== true) {
-    return;
-  }
-  calendarState.selectionMode = active;
-  calendarState.pendingSelectionStart = null;
-  calendarState.selectionPreviewRange = null;
-  updateSelectionStyles();
-  if (calendarState.selectionButton) {
-    calendarState.selectionButton.classList.toggle("active", active);
-    calendarState.selectionButton.textContent = active
-      ? "Selecionando..."
-      : "Selecionar no calendário";
-  }
-  if (options.announce !== false) {
-    setSelectionStatus(
-      active
-        ? "Seleção ativa: clique no primeiro dia e depois no último para registrar férias."
-        : "Seleção desativada. Clique em um evento para ver detalhes."
-    );
-  }
-}
-
-function handleCalendarCellClick(date) {
-  if (!calendarState.selectionMode) {
-    return;
-  }
-  if (!calendarState.pendingSelectionStart) {
-    calendarState.pendingSelectionStart = date;
-    updateSelectionStyles();
-    setSelectionStatus("Data inicial marcada. Agora escolha a data final das férias.");
-    return;
-  }
-  const start = calendarState.pendingSelectionStart <= date ? calendarState.pendingSelectionStart : date;
-  const end = calendarState.pendingSelectionStart <= date ? date : calendarState.pendingSelectionStart;
-  addVacationRange(start, end);
-  calendarState.pendingSelectionStart = null;
-  calendarState.selectionPreviewRange = null;
-  setSelectionStatus("Período adicionado. Continue selecionando ou finalize o modo seleção.");
-  updateSelectionStyles();
-  setSelectionModeState(false, { announce: false });
-}
-
-function handleCalendarCellHover(date) {
-  if (!calendarState.selectionMode || !calendarState.pendingSelectionStart) {
-    return;
-  }
-  const start = calendarState.pendingSelectionStart;
-  const from = start <= date ? start : date;
-  const to = start <= date ? date : start;
-  calendarState.selectionPreviewRange = { from, to };
-  updateSelectionStyles();
-}
 
 function addVacationRange(start, end) {
   if (!(start instanceof Date) || !(end instanceof Date)) {
@@ -838,31 +1175,6 @@ function setVacationRanges(ranges, options = {}) {
   }
 }
 
-function updateSelectionStyles() {
-  calendarState.cellRefs.forEach((ref) => {
-    ref.element.classList.remove("selection-start", "selection-preview");
-  });
-  if (!calendarState.pendingSelectionStart) {
-    return;
-  }
-  const startKey = formatDateKey(calendarState.pendingSelectionStart);
-  const startRef = calendarState.cellRefs.get(startKey);
-  if (startRef) {
-    startRef.element.classList.add("selection-start");
-  }
-  if (!calendarState.selectionPreviewRange) {
-    return;
-  }
-  calendarState.cellRefs.forEach((ref) => {
-    if (
-      ref.date >= calendarState.selectionPreviewRange.from &&
-      ref.date <= calendarState.selectionPreviewRange.to
-    ) {
-      ref.element.classList.add("selection-preview");
-    }
-  });
-}
-
 function addEvent(eventsByDay, day, event) {
   eventsByDay[day] = [...(eventsByDay[day] || []), event];
 }
@@ -877,6 +1189,7 @@ function renderPlaceholder(message) {
 
 function decorateCellEvents(cellRef) {
   const { element, events } = cellRef;
+  resetMultiEventBorder(element);
   if (!events.length) {
     element.classList.remove("event-day");
     return;
@@ -885,19 +1198,73 @@ function decorateCellEvents(cellRef) {
   if (primary) {
     element.classList.add("event-day", `event-${primary.type}`);
   }
+  applyMultiEventBorder(element, events);
 }
 
 function pickPrimaryEvent(events) {
   let chosen = null;
   let bestScore = EVENT_PRIORITY.length;
   events.forEach((event) => {
-    const score = EVENT_PRIORITY.indexOf(event.type);
-    if (score !== -1 && score < bestScore) {
+    const score = getEventPriorityIndex(event.type);
+    if (score < bestScore) {
       bestScore = score;
       chosen = event;
     }
   });
   return chosen || events[0];
+}
+
+function resetMultiEventBorder(element) {
+  element.classList.remove("multi-event");
+  element.style.removeProperty("backgroundImage");
+  element.style.removeProperty("backgroundOrigin");
+  element.style.removeProperty("backgroundClip");
+  element.style.removeProperty("--multi-base-bg");
+  element.style.removeProperty("--multi-border-gradient");
+  element.style.removeProperty("borderColor");
+}
+
+function applyMultiEventBorder(element, events) {
+  if (events.length < 2) {
+    return;
+  }
+  const uniqueByType = [];
+  events.forEach((event) => {
+    if (!uniqueByType.some((entry) => entry.type === event.type)) {
+      uniqueByType.push(event);
+    }
+  });
+  if (!uniqueByType.length) {
+    return;
+  }
+  const sorted = uniqueByType.sort(compareEventPriority);
+  const topEvent = sorted[0];
+  const bottomEvent = sorted[sorted.length - 1] || topEvent;
+  const topColor = resolveBorderColorVar(topEvent.type);
+  const bottomColor = resolveBorderColorVar(bottomEvent.type);
+  element.classList.add("multi-event");
+  const baseBg = window.getComputedStyle(element).backgroundColor || "var(--panel)";
+  const gradient = `linear-gradient(180deg, ${topColor}, ${bottomColor})`;
+  element.style.setProperty("--multi-base-bg", baseBg);
+  element.style.setProperty("--multi-border-gradient", gradient);
+  element.style.backgroundImage = `linear-gradient(${baseBg}, ${baseBg}), ${gradient}`;
+  element.style.backgroundOrigin = "border-box";
+  element.style.backgroundClip = "padding-box, border-box";
+  element.style.borderColor = "transparent";
+}
+
+function compareEventPriority(a, b) {
+  return getEventPriorityIndex(a.type) - getEventPriorityIndex(b.type);
+}
+
+function getEventPriorityIndex(type) {
+  const index = EVENT_PRIORITY.indexOf(type);
+  return index === -1 ? EVENT_PRIORITY.length : index;
+}
+
+function resolveBorderColorVar(type) {
+  const varName = EVENT_BORDER_VARIABLES[type];
+  return varName ? `var(${varName})` : "var(--accent)";
 }
 
 function collectVacationDays(year, month, pkg) {
@@ -1131,7 +1498,7 @@ function setSelectionStatus(message) {
   if (!calendarState.selectionStatus) {
     return;
   }
-  calendarState.selectionStatus.textContent = message;
+  calendarState.selectionStatus.textContent = message || "";
 }
 
 function resolvePaymentDay(context, data) {
@@ -1275,6 +1642,13 @@ function initPopover() {
   popover.setAttribute("role", "dialog");
   popover.setAttribute("aria-live", "polite");
   document.body.appendChild(popover);
+  popover.addEventListener("mouseenter", () => {
+    if (calendarState.popoverTimeout) {
+      clearTimeout(calendarState.popoverTimeout);
+      calendarState.popoverTimeout = null;
+    }
+  });
+  popover.addEventListener("mouseleave", () => hideEventPopover(true));
   calendarState.popover = popover;
 }
 
@@ -1291,9 +1665,6 @@ function showEventsPopover(trigger, events, lock) {
   calendarState.popover.innerHTML = content;
   positionPopover(trigger, calendarState.popover);
   calendarState.popover.classList.add("visible");
-  if (!lock) {
-    calendarState.popoverTimeout = setTimeout(() => hideEventPopover(), 2500);
-  }
 }
 
 function hideEventPopover(delayed) {
@@ -1319,18 +1690,18 @@ function buildPopoverContent(event) {
       <h4>Adiantamento</h4>
       <dl>
         <dt>Data</dt><dd>${event.meta.date.toLocaleDateString("pt-BR")}</dd>
-        <dt>Valor</dt><dd>${calendarState.formatter.format(event.value || 0)}</dd>
+        <dt>Valor</dt><dd>${formatCurrency(event.value || 0)}</dd>
       </dl>
     `;
   }
   if (event.type === "salary") {
-    const base = calendarState.formatter.format(event.meta.base || 0);
-    const deduction = calendarState.formatter.format(event.meta.deductions || 0);
-    const value = calendarState.formatter.format(event.value || 0);
+    const base = formatCurrency(event.meta.base || 0);
+    const deduction = formatCurrency(event.meta.deductions || 0);
+    const value = formatCurrency(event.value || 0);
     const sources = event.meta.deductionSources || [];
     const breakdown = sources.length
       ? `<dt>Referências</dt><dd>${sources
-          .map((source) => `${source.pkg.label} · ${source.days}d (${calendarState.formatter.format(source.amount)})`)
+          .map((source) => `${source.pkg.label} · ${source.days}d (${formatCurrency(source.amount)})`)
           .join("<br />")}</dd>`
       : "";
     return `
@@ -1353,12 +1724,12 @@ function buildPopoverContent(event) {
         <dt>Data</dt><dd>${payDate || "--"}</dd>
         <dt>Período</dt><dd>${formatRangeLabel(pkg)}</dd>
         <dt>Dias</dt><dd>${d.days}</dd>
-        <dt>Base proporcional</dt><dd>${calendarState.formatter.format(d.grossBase)}</dd>
-        <dt>1/3 constitucional</dt><dd>${calendarState.formatter.format(d.oneThird)}</dd>
-        <dt>Variáveis</dt><dd>${calendarState.formatter.format(d.variable)}</dd>
-        <dt>INSS</dt><dd>− ${calendarState.formatter.format(d.inss)}</dd>
-        <dt>IR</dt><dd>− ${calendarState.formatter.format(d.ir)}</dd>
-        <dt>Líquido</dt><dd>${calendarState.formatter.format(d.net)}</dd>
+        <dt>Base proporcional</dt><dd>${formatCurrency(d.grossBase)}</dd>
+        <dt>1/3 constitucional</dt><dd>${formatCurrency(d.oneThird)}</dd>
+        <dt>Variáveis</dt><dd>${formatCurrency(d.variable)}</dd>
+        <dt>INSS</dt><dd>− ${formatCurrency(d.inss)}</dd>
+        <dt>IR</dt><dd>− ${formatCurrency(d.ir)}</dd>
+        <dt>Líquido</dt><dd>${formatCurrency(d.net)}</dd>
       </dl>
     `;
   }
@@ -1383,12 +1754,12 @@ function buildPopoverContent(event) {
       <dl>
         <dt>Período</dt><dd>${formatRangeLabel(pkg)}</dd>
         <dt>Dias</dt><dd>${d.days}</dd>
-        <dt>Base proporcional</dt><dd>${calendarState.formatter.format(d.grossBase)}</dd>
-        <dt>1/3 constitucional</dt><dd>${calendarState.formatter.format(d.oneThird)}</dd>
-        <dt>Variáveis</dt><dd>${calendarState.formatter.format(d.variable)}</dd>
-        <dt>INSS</dt><dd>− ${calendarState.formatter.format(d.inss)}</dd>
-        <dt>IR</dt><dd>− ${calendarState.formatter.format(d.ir)}</dd>
-        <dt>Líquido</dt><dd>${calendarState.formatter.format(d.net)}</dd>
+        <dt>Base proporcional</dt><dd>${formatCurrency(d.grossBase)}</dd>
+        <dt>1/3 constitucional</dt><dd>${formatCurrency(d.oneThird)}</dd>
+        <dt>Variáveis</dt><dd>${formatCurrency(d.variable)}</dd>
+        <dt>INSS</dt><dd>− ${formatCurrency(d.inss)}</dd>
+        <dt>IR</dt><dd>− ${formatCurrency(d.ir)}</dd>
+        <dt>Líquido</dt><dd>${formatCurrency(d.net)}</dd>
       </dl>
     `;
   }

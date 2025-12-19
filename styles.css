@@ -13,6 +13,11 @@
   --warning: #c97b00;
   --danger: #d6455d;
   --success: #19a17a;
+  --event-advance-border: rgba(15, 174, 120, 0.5);
+  --event-salary-border: rgba(10, 132, 255, 0.45);
+  --event-vacation-payment-border: rgba(124, 58, 237, 0.45);
+  --event-vacation-start-border: rgba(201, 123, 0, 0.5);
+  --event-vacation-end-border: rgba(84, 63, 35, 0.5);
   --shadow: 0 25px 60px rgba(15, 23, 42, 0.15);
   --backdrop: radial-gradient(circle at 10% 30%, #d8e5ff 0%, transparent 45%),
     radial-gradient(circle at 70% 20%, #f9d1ff 0%, transparent 45%),
@@ -34,6 +39,11 @@
   --muted: rgba(233, 240, 255, 0.65);
   --accent: #64d2ff;
   --accent-soft: #0a84ff;
+  --event-advance-border: rgba(63, 201, 158, 0.9);
+  --event-salary-border: rgba(100, 210, 255, 0.65);
+  --event-vacation-payment-border: rgba(186, 135, 255, 0.7);
+  --event-vacation-start-border: rgba(255, 183, 77, 0.7);
+  --event-vacation-end-border: rgba(175, 140, 100, 0.65);
   --shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
   --backdrop: radial-gradient(circle at 15% 25%, rgba(32, 58, 104, 0.65) 0%, transparent 45%),
     radial-gradient(circle at 70% 20%, rgba(128, 60, 160, 0.4) 0%, transparent 45%),
@@ -85,10 +95,123 @@ body {
 
 .hero-toolbar {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
   flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.hero-toolbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hero-preferences {
+  position: relative;
+  margin-left: auto;
+}
+
+.hero-preferences summary {
+  list-style: none;
+}
+
+.hero-preferences summary::-webkit-details-marker {
+  display: none;
+}
+
+.hero-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--panel-strong);
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+  transition: background 160ms ease, transform 160ms ease, border 160ms ease;
+}
+
+.hero-menu-trigger:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.5);
+  outline-offset: 2px;
+}
+
+.hero-menu-trigger:hover {
+  background: rgba(10, 132, 255, 0.08);
+  border-color: rgba(10, 132, 255, 0.4);
+  transform: translateY(-1px);
+}
+
+.hero-menu-chevron {
+  width: 12px;
+  height: 12px;
+  border-bottom: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+.hero-preferences[open] .hero-menu-chevron {
+  transform: rotate(225deg);
+}
+
+.hero-menu-panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  min-width: 280px;
+  width: max-content;
+  max-width: min(360px, 90vw);
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid var(--glass-border);
+  background: var(--panel);
+  box-shadow: 0 30px 60px rgba(15, 23, 42, 0.18);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity 150ms ease, transform 150ms ease;
+  z-index: 10;
+}
+
+.hero-preferences[open] .hero-menu-panel {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.menu-hint {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.hero-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .hero-toolbar {
+    justify-content: center;
+  }
+
+  .hero-preferences {
+    width: 100%;
+  }
+
+  .hero-menu-panel {
+    left: 0;
+    right: auto;
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 .brand-pill {
@@ -157,6 +280,57 @@ body {
   align-items: flex-start;
   gap: 16px;
   margin-bottom: 28px;
+}
+
+.form-shell > summary.panel-header {
+  margin-bottom: 0;
+}
+
+.form-shell[open] > summary.panel-header {
+  margin-bottom: 28px;
+}
+
+.form-shell summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.form-shell summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-shell .card-chevron {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(10, 132, 255, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 200ms ease, background 200ms ease;
+}
+
+.form-shell .card-chevron::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: rotate(45deg);
+  transition: transform 200ms ease;
+}
+
+.form-shell[open] .card-chevron {
+  background: rgba(10, 132, 255, 0.08);
+}
+
+.form-shell[open] .card-chevron::before {
+  transform: rotate(225deg);
+}
+
+.form-body {
+  margin-top: 8px;
+  animation: fade-slide 320ms ease;
 }
 
 .panel h2 {
@@ -262,7 +436,8 @@ form {
   transform: translateY(-1px);
 }
 
-.theme-toggle {
+.theme-toggle,
+.privacy-toggle {
   border-radius: 999px;
   border: 1px solid rgba(10, 132, 255, 0.35);
   background: rgba(255, 255, 255, 0.1);
@@ -275,15 +450,27 @@ form {
   transition: background 150ms ease, transform 150ms ease, color 150ms ease;
 }
 
-.theme-toggle:hover {
+.theme-toggle:hover,
+.privacy-toggle:hover {
   background: rgba(10, 132, 255, 0.12);
   transform: translateY(-1px);
 }
 
-:root[data-theme="dark"] .theme-toggle {
+:root[data-theme="dark"] .theme-toggle,
+:root[data-theme="dark"] .privacy-toggle {
   border-color: rgba(100, 210, 255, 0.4);
   background: rgba(6, 12, 28, 0.6);
   color: var(--text);
+}
+
+.privacy-toggle.is-hidden {
+  background: rgba(10, 132, 255, 0.15);
+  border-color: rgba(10, 132, 255, 0.5);
+}
+
+:root[data-theme="dark"] .privacy-toggle.is-hidden {
+  background: rgba(6, 12, 28, 0.85);
+  border-color: rgba(100, 210, 255, 0.65);
 }
 
 .vacation-manager {
@@ -292,9 +479,23 @@ form {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   background: var(--panel);
   box-shadow: 0 18px 30px rgba(15, 23, 42, 0.08);
+}
+
+.vacation-manager:not([open]) {
+  padding-bottom: 12px;
+  gap: 0;
+}
+
+.vacation-manager summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.vacation-manager summary::-webkit-details-marker {
+  display: none;
 }
 
 .vacation-manager-head {
@@ -302,6 +503,120 @@ form {
   justify-content: space-between;
   gap: 16px;
   align-items: flex-start;
+}
+
+.vacation-manager .card-chevron {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(10, 132, 255, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 200ms ease, background 200ms ease;
+}
+
+.vacation-manager .card-chevron::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: rotate(45deg);
+  transition: transform 200ms ease;
+}
+
+.vacation-manager[open] .card-chevron {
+  background: rgba(10, 132, 255, 0.08);
+}
+
+.vacation-manager[open] .card-chevron::before {
+  transform: rotate(225deg);
+}
+
+.vacation-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vacation-manager-content {
+  margin-top: 10px;
+  animation: fade-slide 320ms ease;
+}
+
+.vacation-title-row h3 {
+  margin: 4px 0 0;
+}
+
+.vacation-info-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vacation-info-button {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--panel-strong);
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 1;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: border 150ms ease, background 150ms ease, transform 150ms ease;
+}
+
+.vacation-info-button:hover,
+.vacation-info-button:focus-visible {
+  outline: none;
+  border-color: rgba(10, 132, 255, 0.6);
+  background: rgba(10, 132, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.vacation-info-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, -8px);
+  width: min(320px, 78vw);
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--panel-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 18px 30px rgba(15, 23, 42, 0.18);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--text);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 160ms ease, transform 160ms ease;
+  z-index: 5;
+}
+
+.vacation-info-popover::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 12px;
+  height: 12px;
+  background: var(--panel-strong);
+  border-left: 1px solid var(--glass-border);
+  border-top: 1px solid var(--glass-border);
+}
+
+.vacation-info-trigger:hover .vacation-info-popover,
+.vacation-info-trigger:focus-within .vacation-info-popover {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
 }
 
 .manual-row {
@@ -313,7 +628,9 @@ form {
 
 .manual-row .secondary-btn {
   grid-column: span 2;
-  justify-self: flex-start;
+  justify-self: stretch;
+  width: 100%;
+  text-align: center;
   padding-inline: 28px;
 }
 
@@ -356,6 +673,7 @@ form {
   padding: 12px 16px;
   min-height: 72px;
   background: var(--panel);
+  margin-top: 16px;
 }
 
 .vacation-list {
@@ -420,6 +738,20 @@ form {
 
 .input-wrapper.no-prefix input {
   padding-left: 16px;
+}
+
+.hide-values .maskable-input {
+  -webkit-text-security: disc;
+  text-security: disc;
+  letter-spacing: 0.12em;
+}
+
+.hide-values .maskable-input::placeholder {
+  color: rgba(15, 23, 42, 0.15);
+}
+
+:root[data-theme="dark"] .hide-values .maskable-input::placeholder {
+  color: rgba(255, 255, 255, 0.15);
 }
 
 input[type="number"],
@@ -517,6 +849,52 @@ input::placeholder {
   box-shadow: 0 20px 45px rgba(201, 123, 0, 0.18);
 }
 
+.vacation-card summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.vacation-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.card-chevron {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 123, 0, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  transition: transform 200ms ease, background 200ms ease;
+}
+
+.card-chevron::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: rotate(45deg);
+  transition: transform 200ms ease;
+}
+
+.vacation-card[open] .card-chevron {
+  background: rgba(201, 123, 0, 0.08);
+}
+
+.vacation-card[open] .card-chevron::before {
+  transform: rotate(225deg);
+}
+
 .calendar-legend {
   list-style: none;
   padding: 0;
@@ -571,13 +949,131 @@ input::placeholder {
   align-items: center;
 }
 
-.vacation-summary-list {
-  margin: 18px 0 0;
-  padding: 0;
+.vacation-card-head h3 {
+  margin: 0;
+}
+
+.vacation-card-head .hint {
+  margin: 4px 0 0;
+}
+
+.totals-card {
+  border-color: rgba(10, 132, 255, 0.25);
+  background: rgba(10, 132, 255, 0.05);
+}
+
+:root[data-theme="dark"] .totals-card {
+  border-color: rgba(100, 210, 255, 0.25);
+  background: rgba(10, 24, 42, 0.65);
+}
+
+.totals-card.is-locked {
+  opacity: 0.65;
+  filter: saturate(0.8);
+}
+
+.totals-card.is-locked summary {
+  cursor: not-allowed;
+}
+
+.totals-body {
+  margin-top: 16px;
+}
+
+.totals-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.totals-controls label {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.totals-controls select {
+  min-width: 120px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--panel);
+  color: var(--text);
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: border 140ms ease, box-shadow 140ms ease;
+}
+
+.totals-controls select:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.5);
+  outline-offset: 2px;
+}
+
+.totals-controls select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.totals-grid {
   list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.total-stat {
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  padding: 16px 18px;
+  background: var(--panel);
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.total-label {
+  margin: 0;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.total-value {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--text-strong);
+}
+
+.total-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.totals-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.vacation-summary-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .vacation-summary-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .vacation-summary-item {
@@ -588,19 +1084,28 @@ input::placeholder {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  cursor: pointer;
+  transition: border 160ms ease, box-shadow 160ms ease, transform 160ms ease,
+    background 160ms ease;
+}
+
+.vacation-summary-item:hover,
+.vacation-summary-item:focus-visible {
+  border-color: rgba(10, 132, 255, 0.45);
+  background: rgba(10, 132, 255, 0.08);
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.12);
+  transform: translateY(-1px);
+}
+
+.vacation-summary-item:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.5);
+  outline-offset: 3px;
 }
 
 .calendar-stack {
   display: grid;
   grid-template-columns: repeat(var(--calendar-columns), minmax(0, 1fr));
   gap: 24px;
-}
-
-.calendar-stack.selection-mode {
-  border: 1px dashed rgba(10, 132, 255, 0.4);
-  border-radius: 24px;
-  padding: 12px;
-  background: rgba(10, 132, 255, 0.05);
 }
 
 .calendar-card {
@@ -657,6 +1162,7 @@ input::placeholder {
   font-size: 0.72rem;
   color: var(--muted);
   letter-spacing: 0.1em;
+  text-align: center;
 }
 
 .calendar-cell {
@@ -693,52 +1199,52 @@ input::placeholder {
 }
 
 .calendar-cell.event-advance {
-  border-color: rgba(15, 174, 120, 0.5);
+  border-color: var(--event-advance-border);
   background: rgba(15, 174, 120, 0.08);
 }
 
 :root[data-theme="dark"] .calendar-cell.event-advance {
-  border-color: rgba(63, 201, 158, 0.9);
+  border-color: var(--event-advance-border);
   background: rgba(63, 201, 158, 0.18);
 }
 
 .calendar-cell.event-salary {
-  border-color: rgba(10, 132, 255, 0.45);
+  border-color: var(--event-salary-border);
   background: rgba(10, 132, 255, 0.08);
 }
 
 :root[data-theme="dark"] .calendar-cell.event-salary {
-  border-color: rgba(100, 210, 255, 0.65);
+  border-color: var(--event-salary-border);
   background: rgba(10, 132, 255, 0.22);
 }
 
 .calendar-cell.event-vacation-payment {
-  border-color: rgba(124, 58, 237, 0.45);
+  border-color: var(--event-vacation-payment-border);
   background: rgba(236, 229, 255, 0.9);
 }
 
 :root[data-theme="dark"] .calendar-cell.event-vacation-payment {
-  border-color: rgba(186, 135, 255, 0.7);
+  border-color: var(--event-vacation-payment-border);
   background: rgba(91, 51, 129, 0.35);
 }
 
 .calendar-cell.event-vacation-start {
-  border-color: rgba(201, 123, 0, 0.5);
+  border-color: var(--event-vacation-start-border);
   background: rgba(201, 123, 0, 0.12);
 }
 
 :root[data-theme="dark"] .calendar-cell.event-vacation-start {
-  border-color: rgba(255, 183, 77, 0.7);
+  border-color: var(--event-vacation-start-border);
   background: rgba(201, 123, 0, 0.28);
 }
 
 .calendar-cell.event-vacation-end {
-  border-color: rgba(84, 63, 35, 0.5);
+  border-color: var(--event-vacation-end-border);
   background: rgba(84, 63, 35, 0.12);
 }
 
 :root[data-theme="dark"] .calendar-cell.event-vacation-end {
-  border-color: rgba(175, 140, 100, 0.65);
+  border-color: var(--event-vacation-end-border);
   background: rgba(84, 63, 35, 0.3);
 }
 
@@ -802,14 +1308,8 @@ input::placeholder {
   background: rgba(255, 248, 236, 0.9);
 }
 
-.calendar-cell.selection-start,
-.calendar-cell.selection-preview {
-  border-color: var(--accent);
-  background: rgba(10, 132, 255, 0.08);
-}
-
-.calendar-cell.selection-start {
-  border-style: dashed;
+.calendar-cell.multi-event {
+  border-color: transparent;
 }
 
 .event-popover {
@@ -960,9 +1460,25 @@ input::placeholder {
   border-color: var(--accent);
 }
 
-.date-picker-layer .calendar-cell[data-selected="true"] {
+.date-picker-layer .calendar-cell.range-start,
+.date-picker-layer .calendar-cell.range-end {
   border-color: var(--accent);
-  background: rgba(10, 132, 255, 0.12);
+  background: rgba(10, 132, 255, 0.18);
+  position: relative;
+}
+
+.date-picker-layer .calendar-cell.range-between {
+  border-color: rgba(10, 132, 255, 0.25);
+  background: rgba(10, 132, 255, 0.08);
+}
+
+.date-picker-layer .calendar-cell.range-start::after,
+.date-picker-layer .calendar-cell.range-end::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 10px;
+  border: 1px dashed rgba(10, 132, 255, 0.55);
 }
 
 .close-picker {

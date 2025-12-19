@@ -19,30 +19,48 @@
     <main class="app-shell">
       <header class="hero">
         <div class="hero-toolbar">
-          <span class="brand-pill" aria-label="Nome do produto">FolhaSphere</span>
-          <p class="eyebrow">Simulador inteligente</p>
-          <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
-            Modo escuro
-          </button>
+          <div class="hero-toolbar-meta">
+            <span class="brand-pill" aria-label="Nome do produto">FolhaSphere</span>
+            <p class="eyebrow">Simulador inteligente</p>
+          </div>
+          <details class="hero-preferences" id="hero-preferences">
+            <summary class="hero-menu-trigger">
+              <span>Ajustes rápidos</span>
+              <span class="hero-menu-chevron" aria-hidden="true"></span>
+            </summary>
+            <div class="hero-menu-panel" aria-live="polite">
+              <p class="menu-hint">Controle a privacidade e o visual em qualquer momento.</p>
+              <div class="hero-menu-actions">
+                <button type="button" class="privacy-toggle" id="privacy-toggle" aria-pressed="false">
+                  Ocultar valores
+                </button>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
+                  Modo escuro
+                </button>
+              </div>
+            </div>
+          </details>
         </div>
-        <h1>Planeje salários, adiantamentos e férias em minutos</h1>
+        <h1>Informe salário e férias e receba o fluxo inteiro já recalculado</h1>
         <p class="lede">
-          Informe salários e todos os períodos de férias do ano para visualizar, em um calendário
-          macOS, todos os pagamentos distribuídos pelos meses completos do ano.
+          Digite o salário, o adiantamento e cada período de descanso e deixe o FolhaSphere
+          projetar automaticamente quanto cai em cada mês — antes, durante e depois das férias.
         </p>
       </header>
 
       <section class="workspace">
         <section class="panel form-panel">
-          <div class="panel-header">
-            <div>
-              <p class="eyebrow">Dados do colaborador</p>
-              <h2>Entrada rápida</h2>
-            </div>
-            <span class="status-dot">ao vivo</span>
-          </div>
+          <details class="form-shell" id="form-shell" open>
+            <summary class="panel-header">
+              <div>
+                <p class="eyebrow">Dados do colaborador</p>
+                <h2>Entrada rápida</h2>
+              </div>
+              <span class="card-chevron" aria-hidden="true"></span>
+            </summary>
 
-          <form id="payroll-form">
+          <div class="form-body">
+            <form id="payroll-form">
             <label class="field">
               <span>Salário bruto mensal</span>
               <div class="input-wrapper">
@@ -54,6 +72,7 @@
                   inputmode="decimal"
                   min="0"
                   placeholder="8.500,00"
+                  class="maskable-input"
                   required
                 />
               </div>
@@ -70,6 +89,7 @@
                   inputmode="decimal"
                   min="0"
                   placeholder="3.000,00"
+                  class="maskable-input"
                   required
                 />
               </div>
@@ -86,26 +106,12 @@
                   inputmode="decimal"
                   min="0"
                   placeholder="4.800,00"
+                  class="maskable-input"
                   required
                 />
               </div>
             </label>
 
-            <label class="field">
-              <span>Média mensal de variáveis (opcional)</span>
-              <div class="input-wrapper">
-                <span class="prefix">R$</span>
-                <input
-                  type="number"
-                  name="variableAverage"
-                  id="variable-average"
-                  inputmode="decimal"
-                  min="0"
-                  step="0.01"
-                  placeholder="0,00"
-                />
-              </div>
-            </label>
 
             <label class="field">
               <span>Número de dependentes (IR)</span>
@@ -150,6 +156,22 @@
                     />
                   </div>
                 </label>
+                  <label class="field">
+                    <span>Média mensal de variáveis (opcional)</span>
+                    <div class="input-wrapper">
+                      <span class="prefix">R$</span>
+                      <input
+                        type="number"
+                        name="variableAverage"
+                        id="variable-average"
+                        inputmode="decimal"
+                        min="0"
+                        step="0.01"
+                        placeholder="0,00"
+                        class="maskable-input"
+                      />
+                    </div>
+                  </label>
               </div>
               <label class="switch">
                 <input type="checkbox" name="useFifthBusinessDay" id="use-fifth-business" />
@@ -166,37 +188,53 @@
               </label>
             </details>
 
-            <section class="vacation-manager">
-              <div class="vacation-manager-head">
+            <details class="vacation-manager" id="vacation-planner" open>
+              <summary class="vacation-manager-head">
                 <div>
                   <p class="eyebrow">Períodos de férias</p>
-                  <h3>Mapeie o ano</h3>
-                  <p class="hint">Cadastre todos os intervalos. Use o calendário ou os campos abaixo.</p>
+                  <div class="vacation-title-row">
+                    <h3>Planeje suas férias</h3>
+                    <div class="vacation-info-trigger">
+                      <button
+                        type="button"
+                        class="vacation-info-button"
+                        aria-label="Entenda como o recálculo automático funciona"
+                        aria-describedby="vacation-info-popover"
+                      >i</button>
+                      <div class="vacation-info-popover" id="vacation-info-popover" role="status">
+                        Ao selecionar as férias pelo calendário ou pelos campos, recalculamos automaticamente os valores a receber dos próximos meses, já com tudo que será pago durante o período de férias.
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <button type="button" class="ghost-btn" id="toggle-selection">Selecionar no calendário</button>
-              </div>
+                <span class="card-chevron" aria-hidden="true"></span>
+              </summary>
 
-              <div class="manual-row">
-                <button type="button" class="date-trigger" data-date-trigger="start">
-                  <span>Início</span>
-                  <strong id="manual-start-label">Selecionar data</strong>
-                </button>
-                <button type="button" class="date-trigger" data-date-trigger="end">
-                  <span>Fim</span>
-                  <strong id="manual-end-label">Selecionar data</strong>
-                </button>
-                <button type="button" class="secondary-btn" id="add-vacation-manual">Adicionar período</button>
-                <input type="hidden" id="manual-vacation-start" />
-                <input type="hidden" id="manual-vacation-end" />
-              </div>
+              <div class="vacation-manager-content">
+                <div class="manual-row">
+                  <button type="button" class="date-trigger" data-date-trigger="start">
+                    <span>Início</span>
+                    <strong id="manual-start-label">Selecionar data</strong>
+                  </button>
+                  <button type="button" class="date-trigger" data-date-trigger="end">
+                    <span>Fim</span>
+                    <strong id="manual-end-label">Selecionar data</strong>
+                  </button>
+                  <button type="button" class="secondary-btn" id="add-vacation-manual">Adicionar período</button>
+                  <input type="hidden" id="manual-vacation-start" />
+                  <input type="hidden" id="manual-vacation-end" />
+                </div>
 
-              <div class="vacation-list-panel">
-                <ul class="vacation-list" id="vacation-list"></ul>
-                <p class="hint" id="vacation-empty-hint">Nenhum período cadastrado ainda.</p>
+                <div class="vacation-list-panel">
+                  <ul class="vacation-list" id="vacation-list"></ul>
+                  <p class="hint" id="vacation-empty-hint">Nenhum período cadastrado ainda.</p>
+                </div>
               </div>
-            </section>
+            </details>
 
-          </form>
+            </form>
+          </div>
+          </details>
         </section>
 
         <section class="panel results-panel">
@@ -208,13 +246,41 @@
             <div class="tag" id="range-pill">Janela dinâmica</div>
           </div>
 
-          <article class="vacation-card" id="vacation-summary">
-            <div class="vacation-card-head">
-              <h3>Férias cadastradas</h3>
-              <p class="hint" id="selection-status">Use os campos ou o calendário para adicionar férias.</p>
-            </div>
+            <details class="vacation-card totals-card" id="totals-summary">
+              <summary class="vacation-card-head" id="totals-summary-head">
+                <div>
+                  <h3>Totais projetados</h3>
+                  <p
+                    class="hint"
+                    id="totals-hint"
+                    data-default-hint="Compare o consolidado de cada ano e escolha o período desejado."
+                  >
+                    Compare o consolidado de cada ano e escolha o período desejado.
+                  </p>
+                </div>
+                <span class="card-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="totals-controls" id="totals-controls">
+                <label for="totals-year-select">Ano</label>
+                <select id="totals-year-select" disabled>
+                  <option value="">Selecione</option>
+                </select>
+              </div>
+              <div class="totals-body" id="totals-body">
+                <p class="hint">Preencha os valores para ver os totais.</p>
+              </div>
+            </details>
+
+          <details class="vacation-card" id="vacation-summary">
+            <summary class="vacation-card-head">
+              <div>
+                <h3>Férias cadastradas</h3>
+                <p class="hint" id="selection-status">Use os campos ou o calendário para adicionar férias.</p>
+              </div>
+              <span class="card-chevron" aria-hidden="true"></span>
+            </summary>
             <div id="vacation-summary-list"></div>
-          </article>
+          </details>
 
           <div class="calendar-stack" id="calendar-stack">
             <div class="calendar-placeholder">
@@ -228,10 +294,10 @@
     <div class="date-picker-layer" id="date-picker-layer" aria-hidden="true">
       <div class="date-picker-panel" id="date-picker-panel" role="dialog" aria-modal="true">
         <header class="date-picker-head">
-          <div>
-            <p class="eyebrow">Selecione uma data</p>
-            <h3 id="date-picker-title">Escolha o dia</h3>
-          </div>
+            <div>
+              <p class="eyebrow">Selecione uma data</p>
+              <h3 id="date-picker-title">Escolha o período</h3>
+            </div>
           <div class="date-picker-actions">
             <button type="button" class="nav-btn" id="date-picker-prev" aria-label="Ano anterior">‹</button>
             <span class="picker-year" id="date-picker-year"></span>
