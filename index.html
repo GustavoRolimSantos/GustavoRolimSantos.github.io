@@ -23,7 +23,7 @@
             <span class="brand-pill" aria-label="Nome do produto">FolhaSphere</span>
             <p class="eyebrow">Simulador inteligente</p>
           </div>
-          <details class="hero-preferences" id="hero-preferences">
+          <details class="hero-preferences" id="hero-preferences" data-animate="true">
             <summary class="hero-menu-trigger">
               <span>Ajustes rápidos</span>
               <span class="hero-menu-chevron" aria-hidden="true"></span>
@@ -32,10 +32,12 @@
               <p class="menu-hint">Controle a privacidade e o visual em qualquer momento.</p>
               <div class="hero-menu-actions">
                 <button type="button" class="privacy-toggle" id="privacy-toggle" aria-pressed="false">
-                  Ocultar valores
+                  <span class="btn-icon eye-icon" aria-hidden="true"></span>
+                  <span class="btn-label">Ocultar valores</span>
                 </button>
                 <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
-                  Modo escuro
+                  <span class="btn-icon theme-icon" aria-hidden="true"></span>
+                  <span class="btn-label">Modo escuro</span>
                 </button>
               </div>
             </div>
@@ -50,7 +52,7 @@
 
       <section class="workspace">
         <section class="panel form-panel">
-          <details class="form-shell" id="form-shell" open>
+          <details class="form-shell" id="form-shell" data-animate="true" open>
             <summary class="panel-header">
               <div>
                 <p class="eyebrow">Dados do colaborador</p>
@@ -127,8 +129,11 @@
               </div>
             </label>
 
-            <details class="advanced-options">
-              <summary>Opções avançadas de pagamento</summary>
+            <details class="advanced-options" data-animate="true">
+              <summary class="advanced-head">
+                <span>Opções avançadas de pagamento</span>
+                <span class="card-chevron" aria-hidden="true"></span>
+              </summary>
               <div class="advanced-grid">
                 <label class="field">
                   <span>Dia do pagamento</span>
@@ -188,7 +193,7 @@
               </label>
             </details>
 
-            <details class="vacation-manager" id="vacation-planner" open>
+            <details class="vacation-manager" id="vacation-planner" data-animate="true" open>
               <summary class="vacation-manager-head">
                 <div>
                   <p class="eyebrow">Períodos de férias</p>
@@ -246,7 +251,7 @@
             <div class="tag" id="range-pill">Janela dinâmica</div>
           </div>
 
-            <details class="vacation-card totals-card" id="totals-summary">
+              <details class="vacation-card totals-card" id="totals-summary" data-animate="true">
               <summary class="vacation-card-head" id="totals-summary-head">
                 <div>
                   <h3>Totais projetados</h3>
@@ -271,7 +276,7 @@
               </div>
             </details>
 
-          <details class="vacation-card" id="vacation-summary">
+            <details class="vacation-card" id="vacation-summary" data-animate="true">
             <summary class="vacation-card-head">
               <div>
                 <h3>Férias cadastradas</h3>
@@ -293,18 +298,20 @@
 
     <div class="date-picker-layer" id="date-picker-layer" aria-hidden="true">
       <div class="date-picker-panel" id="date-picker-panel" role="dialog" aria-modal="true">
-        <header class="date-picker-head">
-            <div>
-              <p class="eyebrow">Selecione uma data</p>
-              <h3 id="date-picker-title">Escolha o período</h3>
+          <header class="date-picker-head">
+            <div class="date-picker-headline">
+              <div>
+                <p class="eyebrow">Selecione uma data</p>
+                <h3 id="date-picker-title">Escolha o período</h3>
+              </div>
+              <button type="button" class="ghost-btn close-picker" id="date-picker-close">Fechar</button>
             </div>
-          <div class="date-picker-actions">
-            <button type="button" class="nav-btn" id="date-picker-prev" aria-label="Ano anterior">‹</button>
-            <span class="picker-year" id="date-picker-year"></span>
-            <button type="button" class="nav-btn" id="date-picker-next" aria-label="Próximo ano">›</button>
-            <button type="button" class="ghost-btn close-picker" id="date-picker-close">Fechar</button>
-          </div>
-        </header>
+            <div class="date-picker-actions">
+              <button type="button" class="nav-btn" id="date-picker-prev" aria-label="Ano anterior">‹</button>
+              <span class="picker-year" id="date-picker-year"></span>
+              <button type="button" class="nav-btn" id="date-picker-next" aria-label="Próximo ano">›</button>
+            </div>
+          </header>
         <div class="date-picker-grid" id="date-picker-grid"></div>
       </div>
     </div>

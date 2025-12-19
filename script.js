@@ -54,6 +54,7 @@ const calendarState = {
   datePickerNext: document.getElementById("date-picker-next"),
   datePickerClose: document.getElementById("date-picker-close"),
   datePickerTriggers: Array.from(document.querySelectorAll("[data-date-trigger]")),
+  heroPreferences: document.getElementById("hero-preferences"),
   themeToggle: document.getElementById("theme-toggle"),
   privacyToggle: document.getElementById("privacy-toggle"),
   formatter: new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }),
@@ -74,6 +75,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initPrivacyControls();
   initTotalsCardControls();
   initVacationInfoButtons();
+  initAnimatedDetails();
+  initHeroPreferencesDismiss();
   if (!calendarState.form) {
     return;
   }
@@ -132,7 +135,7 @@ function applyTheme(theme, options = {}) {
   }
   if (calendarState.themeToggle) {
     const isDark = theme === "dark";
-    calendarState.themeToggle.textContent = isDark ? "Modo claro" : "Modo escuro";
+    setToggleLabel(calendarState.themeToggle, isDark ? "Modo claro" : "Modo escuro");
     calendarState.themeToggle.setAttribute("aria-pressed", String(isDark));
   }
 }
@@ -163,7 +166,7 @@ function setShowValues(show, options = {}) {
   calendarState.showValues = show;
   document.body?.classList.toggle("hide-values", !show);
   if (calendarState.privacyToggle) {
-    calendarState.privacyToggle.textContent = show ? "Ocultar valores" : "Mostrar valores";
+    setToggleLabel(calendarState.privacyToggle, show ? "Ocultar valores" : "Mostrar valores");
     calendarState.privacyToggle.setAttribute("aria-pressed", String(!show));
     calendarState.privacyToggle.classList.toggle("is-hidden", !show);
   }
@@ -174,6 +177,15 @@ function setShowValues(show, options = {}) {
     } catch (error) {
       console.warn("Não foi possível salvar a preferência de privacidade", error);
     }
+  }
+}
+
+function setToggleLabel(button, text) {
+  const labelNode = button?.querySelector?.(".btn-label");
+  if (labelNode) {
+    labelNode.textContent = text;
+  } else if (button) {
+    button.textContent = text;
   }
 }
 
@@ -893,6 +905,108 @@ function initVacationInfoButtons() {
       }
     });
   });
+}
+
+function initHeroPreferencesDismiss() {
+  const dropdown = calendarState.heroPreferences;
+  if (!dropdown) {
+    return;
+  }
+  document.addEventListener("click", (event) => {
+    if (!dropdown.open) {
+      return;
+    }
+    if (event.target.closest("#hero-preferences")) {
+      return;
+    }
+    collapseDetails(dropdown);
+  });
+}
+
+function initAnimatedDetails() {
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) {
+    return;
+  }
+  const detailsElements = document.querySelectorAll("details[data-animate]");
+  detailsElements.forEach((element) => {
+    const summary = element.querySelector("summary");
+    if (!summary || typeof element.animate !== "function") {
+      return;
+    }
+    let animation = null;
+    let isClosing = false;
+    let isExpanding = false;
+    const timing = { duration: 280, easing: "cubic-bezier(0.4, 0, 0.2, 1)" };
+
+    const handleToggle = (event) => {
+      event.preventDefault();
+      if (element.open) {
+        animateCollapse();
+      } else {
+        animateExpand();
+      }
+    };
+
+    summary.addEventListener("click", handleToggle);
+    summary.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " " || event.key === "Spacebar") {
+        handleToggle(event);
+      }
+    });
+
+    const animateExpand = () => {
+      if (isClosing) {
+        animation?.cancel();
+      }
+      isExpanding = true;
+      const startHeight = `${element.offsetHeight}px`;
+      element.open = true;
+      const endHeight = `${element.offsetHeight}px`;
+      element.style.height = startHeight;
+      element.style.overflow = "hidden";
+      animation = element.animate({ height: [startHeight, endHeight] }, timing);
+      animation.onfinish = () => finish(true);
+      animation.oncancel = () => finish(true);
+    };
+
+    const animateCollapse = () => {
+      if (isExpanding) {
+        animation?.cancel();
+      }
+      isClosing = true;
+      const startHeight = `${element.offsetHeight}px`;
+      const summaryHeight = `${summary.offsetHeight}px`;
+      element.style.height = startHeight;
+      element.style.overflow = "hidden";
+      animation = element.animate({ height: [startHeight, summaryHeight] }, timing);
+      animation.onfinish = () => finish(false);
+      animation.oncancel = () => finish(false);
+    };
+
+    const finish = (shouldRemainOpen) => {
+      element.style.height = "";
+      element.style.overflow = "";
+      element.open = shouldRemainOpen;
+      animation = null;
+      isClosing = false;
+      isExpanding = false;
+    };
+
+    element.__collapseDetails = animateCollapse;
+    element.__expandDetails = animateExpand;
+  });
+}
+
+function collapseDetails(element) {
+  if (!element) {
+    return;
+  }
+  if (typeof element.__collapseDetails === "function") {
+    element.__collapseDetails();
+  } else {
+    element.open = false;
+  }
 }
 
 function renderVacationList() {

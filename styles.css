@@ -197,20 +197,102 @@ body {
   gap: 10px;
 }
 
+.hero-menu-actions button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.hero-menu-actions .btn-label {
+  flex: 1;
+  text-align: left;
+}
+
+.btn-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.eye-icon {
+  width: 24px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  position: relative;
+}
+
+.eye-icon::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.theme-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+  position: relative;
+}
+
+.theme-icon::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--panel);
+  top: -2px;
+  right: -4px;
+}
+
 @media (max-width: 720px) {
+  .app-shell {
+    padding-top: 40px;
+  }
+
   .hero-toolbar {
     justify-content: center;
   }
 
   .hero-preferences {
     width: 100%;
+    margin-top: 12px;
   }
 
   .hero-menu-panel {
-    left: 0;
+    position: static;
+    left: auto;
     right: auto;
     width: 100%;
     max-width: 100%;
+    margin-top: 12px;
+    transform: none;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.12);
+  }
+
+  .hero-preferences[open] .hero-menu-panel {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .hero-toolbar-meta {
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
   }
 }
 
@@ -502,7 +584,8 @@ form {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  align-items: flex-start;
+  align-items: center;
+  margin-bottom: 12px;
 }
 
 .vacation-manager .card-chevron {
@@ -514,24 +597,12 @@ form {
   align-items: center;
   justify-content: center;
   transition: transform 200ms ease, background 200ms ease;
-}
-
-.vacation-manager .card-chevron::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--text);
-  border-bottom: 2px solid var(--text);
-  transform: rotate(45deg);
-  transition: transform 200ms ease;
+  transform: rotate(0deg);
 }
 
 .vacation-manager[open] .card-chevron {
   background: rgba(10, 132, 255, 0.08);
-}
-
-.vacation-manager[open] .card-chevron::before {
-  transform: rotate(225deg);
+  transform: rotate(180deg);
 }
 
 .vacation-title-row {
@@ -792,8 +863,12 @@ input::placeholder {
   font-weight: 600;
   cursor: pointer;
   margin: 0;
-  padding: 6px 0;
+  padding: 6px 0 10px;
   list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .advanced-options[open] {
@@ -804,20 +879,18 @@ input::placeholder {
   display: none;
 }
 
-.advanced-options summary::after {
-  content: "";
-  width: 10px;
-  height: 10px;
-  border-right: 2px solid var(--accent);
-  border-bottom: 2px solid var(--accent);
-  display: inline-block;
-  transform: rotate(45deg);
-  margin-left: 8px;
-  transition: transform 160ms ease;
+.advanced-head span:first-child {
+  flex: 1;
 }
 
-.advanced-options[open] summary::after {
-  transform: rotate(225deg);
+.advanced-options .card-chevron {
+  border-color: rgba(10, 132, 255, 0.35);
+  transform: rotate(0deg);
+}
+
+.advanced-options[open] .card-chevron {
+  background: rgba(10, 132, 255, 0.08);
+  transform: rotate(180deg);
 }
 
 .advanced-grid {
@@ -965,6 +1038,14 @@ input::placeholder {
 :root[data-theme="dark"] .totals-card {
   border-color: rgba(100, 210, 255, 0.25);
   background: rgba(10, 24, 42, 0.65);
+}
+
+.totals-card .card-chevron {
+  border-color: rgba(10, 132, 255, 0.25);
+}
+
+:root[data-theme="dark"] .totals-card .card-chevron {
+  border-color: rgba(100, 210, 255, 0.25);
 }
 
 .totals-card.is-locked {
@@ -1415,6 +1496,26 @@ input::placeholder {
   margin-bottom: 24px;
 }
 
+.date-picker-headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+}
+
+.date-picker-headline > div {
+  min-width: 0;
+}
+
+.date-picker-headline h3 {
+  margin: 4px 0 0;
+}
+
+.date-picker-headline .close-picker {
+  flex-shrink: 0;
+}
+
 .date-picker-actions {
   display: flex;
   align-items: center;
@@ -1527,5 +1628,61 @@ input::placeholder {
     grid-column: span 1;
     width: 100%;
     text-align: center;
+  }
+
+  .vacation-title-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .vacation-title-row h3 {
+    font-size: 1.1rem;
+    line-height: 1.2;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .vacation-info-trigger {
+    display: none;
+  }
+
+  .date-picker-layer {
+    padding: 16px;
+  }
+
+  .date-picker-panel {
+    max-height: calc(100vh - 40px);
+    padding: 20px;
+  }
+
+  .date-picker-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .date-picker-headline {
+    align-items: center;
+    gap: 10px;
+  }
+
+  .date-picker-headline h3 {
+    font-size: 1.1rem;
+  }
+
+  .date-picker-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .date-picker-actions .picker-year {
+    flex: 1;
+    text-align: center;
+  }
+
+  .date-picker-actions .nav-btn {
+    flex: 0 0 42px;
   }
 }
